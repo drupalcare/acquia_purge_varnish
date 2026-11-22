@@ -23,7 +23,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
  * @group acquia_purge_varnish
  * @coversDefaultClass \Drupal\acquia_purge_varnish\Controller\AcquiaPurgeVarnishController
  */
-#[CoversClass(\Drupal\acquia_purge_varnish\Controller\AcquiaPurgeVarnishController::class)]
+#[CoversClass(AcquiaPurgeVarnishController::class)]
 #[Group('acquia_purge_varnish')]
 class AcquiaPurgeVarnishControllerTest extends UnitTestCase {
 

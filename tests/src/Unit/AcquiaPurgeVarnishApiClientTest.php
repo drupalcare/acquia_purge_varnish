@@ -20,7 +20,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
  * @group acquia_purge_varnish
  * @coversDefaultClass \Drupal\acquia_purge_varnish\AcquiaPurgeVarnishApiClient
  */
-#[CoversClass(\Drupal\acquia_purge_varnish\AcquiaPurgeVarnishApiClient::class)]
+#[CoversClass(AcquiaPurgeVarnishApiClient::class)]
 #[Group('acquia_purge_varnish')]
 class AcquiaPurgeVarnishApiClientTest extends UnitTestCase {
 

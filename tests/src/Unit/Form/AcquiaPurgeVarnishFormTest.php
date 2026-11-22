@@ -22,7 +22,7 @@ use Drupal\Tests\UnitTestCase;
  * @group acquia_purge_varnish
  * @coversDefaultClass \Drupal\acquia_purge_varnish\Form\AcquiaPurgeVarnishForm
  */
-#[CoversClass(\Drupal\acquia_purge_varnish\Form\AcquiaPurgeVarnishForm::class)]
+#[CoversClass(AcquiaPurgeVarnishForm::class)]
 #[Group('acquia_purge_varnish')]
 class AcquiaPurgeVarnishFormTest extends UnitTestCase {
 
