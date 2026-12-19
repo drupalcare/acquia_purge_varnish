@@ -68,9 +68,9 @@ function acquia_purge_varnish_uninstall(): void {
  * `drush pm:install inline_form_errors` failed with exactly that line; with it
  * uninstalled the same install succeeded.
  *
- * On 11.2 the attribute is not recognised, so BOTH this and the OOP hook run.
+ * On 11.2 the attribute is not recognized, so BOTH this and the OOP hook run.
  * They return the same keys, so the later simply overwrites the earlier — core
- * documents that overlap as expected behaviour.
+ * documents that overlap as expected behavior.
  *
  * THE INSTALL PHASE CANNOT AUTOLOAD THIS MODULE'S OWN CLASSES. On Drupal 10
  * and 11.0-11.2, core (and Drush's pm:install validation) call this function

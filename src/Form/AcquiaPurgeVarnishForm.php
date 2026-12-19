@@ -386,7 +386,7 @@ class AcquiaPurgeVarnishForm extends ConfigFormBase {
 
       if (empty($domainList)) {
         $form_state->setErrorByName('custom_domains',
-          $this->t('Please enter at least one domain.'));
+          $this->t('Enter at least one domain.'));
       }
 
       // Validate domain format.

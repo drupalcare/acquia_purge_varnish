@@ -83,7 +83,7 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
     // Get credentials.
     $credentials = $this->getCredentials();
     if (!$credentials) {
-      $this->logger()->error('API credentials are not configured. Please configure them at /admin/config/acquia-purge/settings');
+      $this->logger()->error('API credentials are not configured. Configure them at /admin/config/acquia-purge/settings');
       return;
     }
 

@@ -1,18 +1,19 @@
 /**
  * Acquia Purge Varnish settings form. Layout is forced here; surfaces, text,
  * inputs and buttons come from the admin theme (inherit / currentColor).
- * The accent blue appears only as a thin border or an icon colour. It is our
+ * The accent blue appears only as a thin border or an icon color. It is our
  * own mid-tone, not an Acquia brand value.
  */
 .acquia-purge-varnish-form {
   --apv-accent: #3b82c4;
-  --apv-line: color-mix(in srgb, currentColor 18%, transparent);
+  --apv-line: color-mix(in sRGB, currentColor 18%, transparent);
   --apv-radius: 0.5rem;
-  box-sizing: border-box;
+
   display: grid;
-  gap: 1rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
   align-items: start;
+  box-sizing: border-box;
+  gap: 1rem;
   max-inline-size: 72rem;
 }
 
@@ -49,7 +50,7 @@
   opacity: 0.8;
 }
 
-/* Band: bordered, theme colours, accent rule on the start edge. */
+/* Band: bordered, theme colors, accent rule on the start edge. */
 .acquia-purge-varnish-form .apv-band {
   display: grid;
   gap: 0.5rem;
@@ -91,11 +92,11 @@
 }
 
 .acquia-purge-varnish-form .apv-chip::before {
-  content: "";
   flex: none;
+  content: "";
+  background-color: var(--apv-accent);
   inline-size: 0.9375rem;
   block-size: 0.9375rem;
-  background-color: var(--apv-accent);
   mask: url("../images/icons/dns.svg") center / contain no-repeat;
 }
 
@@ -111,18 +112,18 @@
 .acquia-purge-varnish-form .apv-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
   margin: 0;
   padding: 0 0.25rem;
-  border-block-end: 1px solid var(--apv-line);
   list-style: none;
+  border-block-end: 1px solid var(--apv-line);
+  gap: 0.25rem 1.25rem;
 }
 
 .acquia-purge-varnish-form .apv-nav a {
   display: inline-block;
-  padding-block: 0.5rem;
-  border-block-end: 3px solid transparent;
   text-decoration: none;
+  border-block-end: 3px solid transparent;
+  padding-block: 0.5rem;
 }
 
 .acquia-purge-varnish-form .apv-nav a[aria-current="page"] {
@@ -178,7 +179,7 @@
 }
 
 .acquia-purge-varnish-form :is(input[name="api_key"], input[name="api_secret"], textarea) {
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 /* Locked (set in settings.php) row. */
@@ -193,11 +194,11 @@
 }
 
 .acquia-purge-varnish-form .apv-locked::before {
-  content: "";
   flex: none;
+  content: "";
+  background-color: var(--apv-accent);
   inline-size: 1rem;
   block-size: 1rem;
-  background-color: var(--apv-accent);
   mask: url("../images/icons/lock.svg") center / contain no-repeat;
 }
 
@@ -261,10 +262,10 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
-  column-gap: 0.625rem;
   margin-inline-start: 0;
-  line-height: 1.4;
+  column-gap: 0.625rem;
   cursor: pointer;
+  line-height: 1.4;
 }
 
 .acquia-purge-varnish-form .apv-choices :is(.form-type-radio, .form-type--radio) > input {
@@ -291,9 +292,9 @@
 
 .acquia-purge-varnish-form .apv-hint {
   display: block;
+  opacity: 0.75;
   font-size: 0.8125rem;
   font-weight: 400;
-  opacity: 0.75;
 }
 
 /* Callout replaces the two "Note:" lines. */
@@ -309,12 +310,12 @@
 }
 
 .acquia-purge-varnish-form .apv-callout::before {
-  content: "";
   flex: none;
+  margin-block-start: 0.125rem;
+  content: "";
+  background-color: var(--apv-accent);
   inline-size: 1.125rem;
   block-size: 1.125rem;
-  margin-block-start: 0.125rem;
-  background-color: var(--apv-accent);
   mask: url("../images/icons/info.svg") center / contain no-repeat;
 }
 
@@ -332,7 +333,7 @@
 .acquia-purge-varnish-form code {
   padding: 0 0.25rem;
   border-radius: 0.25rem;
-  background: color-mix(in srgb, currentColor 8%, transparent);
+  background: color-mix(in sRGB, currentColor 8%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

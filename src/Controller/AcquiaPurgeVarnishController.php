@@ -382,7 +382,7 @@ class AcquiaPurgeVarnishController extends ControllerBase {
     // Validate required credentials.
     if (empty($apiKey) || empty($apiSecret) || empty($applicationName)) {
       $this->messenger->addError(
-        $this->t('Please configure Acquia API credentials.')
+        $this->t('Configure Acquia API credentials.')
       );
       return;
     }
