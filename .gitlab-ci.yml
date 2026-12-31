@@ -38,6 +38,10 @@ include:
 # for a site owner to find.
 ################
 variables:
+  # Core 11.5+ fails a test on any deprecation. The ones raised by core and Drush are
+  # listed in .deprecation-ignore.txt; this module's own still fail.
+  # https://project.pages.drupalcode.org/gitlab_templates/jobs/phpunit/#deprecations
+  DRUPAL_DEPRECATION_FILTER_CONFIG: '{"projectIgnoreFile":"$CI_PROJECT_DIR/.deprecation-ignore.txt"}'
   # info.yml claims `^10 || ^11 || ^12`, so all three ends get a job.
   # Drupal 10 is claimed, and it is the end most likely to break: this
   # module's requirements code has to work with the REQUIREMENT_* constants
