@@ -8,3 +8,6 @@
 
 # Guzzle 8.5: a core or library caller still uses Utils::defaultUserAgent().
 %Since guzzlehttp/guzzle 8\.5: GuzzleHttp\\Utils::defaultUserAgent\(\) is deprecated%
+
+# Drush: DrushCommands does not declare the return type of currentState() yet.
+%Method "Consolidation\\AnnotatedCommand\\State\\SavableState::currentState\(\)" might add "State" as a native return type declaration in the future\. Do the same in implementation "Drush\\Commands\\DrushCommands"%
