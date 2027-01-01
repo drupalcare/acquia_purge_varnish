@@ -9,6 +9,7 @@ use Drupal\Core\Extension\Requirement\RequirementSeverity;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\Url;
+use Drupal\acquia_purge_varnish\AcquiaPurgeVarnishApiClient;
 
 /**
  * The runtime status rows, for Drupal 11.3 and later.
@@ -89,13 +90,9 @@ class AcquiaPurgeVarnishRequirementsHooks {
         default => RequirementSeverity::OK,
       },
       fn() => match ($level) {
-        // @phpstan-ignore constant.notFound
         'error' => REQUIREMENT_ERROR,
-        // @phpstan-ignore constant.notFound
         'warning' => REQUIREMENT_WARNING,
-        // @phpstan-ignore constant.notFound
         'info' => REQUIREMENT_INFO,
-        // @phpstan-ignore constant.notFound
         default => REQUIREMENT_OK,
       },
     );
@@ -129,8 +126,8 @@ class AcquiaPurgeVarnishRequirementsHooks {
     $settings = \Drupal::service('settings');
 
     $settingsOverride = $settings->get('acquia_purge_varnish_credentials');
-    $apiKey = $settingsOverride['api_key'] ?? $config->get('api_key');
-    $apiSecret = $settingsOverride['api_secret'] ?? $config->get('api_secret');
+    $apiKey = AcquiaPurgeVarnishApiClient::trimCredential($settingsOverride['api_key'] ?? $config->get('api_key'));
+    $apiSecret = AcquiaPurgeVarnishApiClient::trimCredential($settingsOverride['api_secret'] ?? $config->get('api_secret'));
 
     if (empty($apiKey) || empty($apiSecret)) {
       $requirements['acquia_purge_varnish_credentials'] = [

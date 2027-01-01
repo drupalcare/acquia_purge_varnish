@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Drupal\Tests\acquia_purge_varnish\Unit\Controller;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\MockObject\Stub;
 use Drupal\acquia_purge_varnish\AcquiaPurgeVarnishApiClient;
 use Drupal\acquia_purge_varnish\Controller\AcquiaPurgeVarnishController;
 use Drupal\Core\Config\ConfigFactoryInterface;
@@ -13,7 +15,6 @@ use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Tests\UnitTestCase;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -30,7 +31,7 @@ class AcquiaPurgeVarnishControllerTest extends UnitTestCase {
   /**
    * The mocked config factory.
    */
-  protected ConfigFactoryInterface $configFactory;
+  protected ConfigFactoryInterface&Stub $configFactory;
 
   /**
    * The mocked logger.
@@ -40,17 +41,17 @@ class AcquiaPurgeVarnishControllerTest extends UnitTestCase {
   /**
    * The mocked request stack.
    */
-  protected RequestStack $requestStack;
+  protected RequestStack&Stub $requestStack;
 
   /**
    * The mocked API client.
    */
-  protected AcquiaPurgeVarnishApiClient $apiClient;
+  protected AcquiaPurgeVarnishApiClient&Stub $apiClient;
 
   /**
    * The mocked messenger.
    */
-  protected MessengerInterface $messenger;
+  protected MessengerInterface&Stub $messenger;
 
   /**
    * The controller under test.
@@ -108,17 +109,18 @@ class AcquiaPurgeVarnishControllerTest extends UnitTestCase {
       'HTTPS' => 'on',
     ]);
 
-    $this->apiClient = $this->createMock(AcquiaPurgeVarnishApiClient::class);
-    $this->messenger = $this->createMock(MessengerInterface::class);
+    $apiClient = $this->createMock(AcquiaPurgeVarnishApiClient::class);
+    $messenger = $this->createMock(MessengerInterface::class);
+    $this->apiClient = $apiClient;
+    $this->messenger = $messenger;
     $this->buildController();
 
     $this->requestStack->method('getCurrentRequest')->willReturn($request);
-    $this->apiClient->expects($this->once())->method('isAcquiaEnvironment')->willReturn(FALSE);
-    $this->apiClient->method('getCurrentHost')->willReturn('localhost');
-    $this->messenger->expects($this->once())->method('addError');
+    $apiClient->expects($this->once())->method('isAcquiaEnvironment')->willReturn(FALSE);
+    $apiClient->method('getCurrentHost')->willReturn('localhost');
+    $messenger->expects($this->once())->method('addError');
 
     $response = $this->controller->purgeVarnish();
-    $this->assertInstanceOf(RedirectResponse::class, $response);
     $this->assertEquals('https://example.com/previous-page', $response->getTargetUrl());
   }
 
@@ -129,13 +131,15 @@ class AcquiaPurgeVarnishControllerTest extends UnitTestCase {
    * @covers ::purgeAcquiaVarnishCache
    */
   public function testPurgeFailsWhenNotOnAcquia(): void {
-    $this->apiClient = $this->createMock(AcquiaPurgeVarnishApiClient::class);
-    $this->messenger = $this->createMock(MessengerInterface::class);
+    $apiClient = $this->createMock(AcquiaPurgeVarnishApiClient::class);
+    $messenger = $this->createMock(MessengerInterface::class);
+    $this->apiClient = $apiClient;
+    $this->messenger = $messenger;
     $this->buildController();
 
-    $this->apiClient->expects($this->once())->method('isAcquiaEnvironment')->willReturn(FALSE);
-    $this->apiClient->expects($this->once())->method('getCurrentHost')->willReturn('localhost');
-    $this->messenger->expects($this->once())->method('addError');
+    $apiClient->expects($this->once())->method('isAcquiaEnvironment')->willReturn(FALSE);
+    $apiClient->expects($this->once())->method('getCurrentHost')->willReturn('localhost');
+    $messenger->expects($this->once())->method('addError');
 
     // A REAL Request, not a mock with its ->server reassigned. That older
     // shape stopped working — Symfony's Request::$server is no longer a
@@ -152,7 +156,7 @@ class AcquiaPurgeVarnishControllerTest extends UnitTestCase {
     $this->requestStack->method('getCurrentRequest')->willReturn($request);
 
     $response = $this->controller->purgeVarnish();
-    $this->assertInstanceOf(RedirectResponse::class, $response);
+    $this->assertSame('https://example.com', $response->getTargetUrl());
   }
 
   /**
@@ -162,7 +166,8 @@ class AcquiaPurgeVarnishControllerTest extends UnitTestCase {
    * @covers ::getConfigValue
    */
   public function testPurgeFailsWhenCredentialsMissing(): void {
-    $this->messenger = $this->createMock(MessengerInterface::class);
+    $messenger = $this->createMock(MessengerInterface::class);
+    $this->messenger = $messenger;
     $this->buildController();
 
     $this->apiClient->method('isAcquiaEnvironment')->willReturn(TRUE);
@@ -172,7 +177,7 @@ class AcquiaPurgeVarnishControllerTest extends UnitTestCase {
     $config->method('get')->willReturn(NULL);
     $this->configFactory->method('get')->willReturn($config);
 
-    $this->messenger->expects($this->once())->method('addError');
+    $messenger->expects($this->once())->method('addError');
 
     // A REAL Request, not a mock with its ->server reassigned. That older
     // shape stopped working — Symfony's Request::$server is no longer a
@@ -197,7 +202,8 @@ class AcquiaPurgeVarnishControllerTest extends UnitTestCase {
    * @covers ::getConfigValue
    */
   public function testGetConfigValue(): void {
-    $this->configFactory = $this->createMock(ConfigFactoryInterface::class);
+    $configFactory = $this->createMock(ConfigFactoryInterface::class);
+    $this->configFactory = $configFactory;
     $this->buildController();
 
     $config = $this->createMock(ImmutableConfig::class);
@@ -206,7 +212,7 @@ class AcquiaPurgeVarnishControllerTest extends UnitTestCase {
       ->with('api_key')
       ->willReturn('test-key');
 
-    $this->configFactory->expects($this->once())
+    $configFactory->expects($this->once())
       ->method('get')
       ->with('acquia_purge_varnish.settings')
       ->willReturn($config);
@@ -302,6 +308,156 @@ class AcquiaPurgeVarnishControllerTest extends UnitTestCase {
 
     $this->assertEmpty($url);
     $this->assertEmpty($options);
+  }
+
+  /**
+   * An empty application name means the name of the Acquia site group.
+   *
+   * The settings form stores an empty string, not NULL, for an empty field.
+   *
+   * @param string|null $stored
+   *   The stored application name.
+   *
+   * @dataProvider emptyApplicationNames
+   */
+  #[DataProvider('emptyApplicationNames')]
+  public function testPurgeDetectsApplicationName(?string $stored): void {
+    [$purged, $errors] = $this->runPurge(['application_name' => $stored, 'domain' => 'current']);
+    $this->assertSame([], $errors);
+    $this->assertSame(['example.com'], $purged);
+  }
+
+  /**
+   * Provides the two forms of "no application name".
+   *
+   * @return array<string, array{string|null}>
+   *   The stored value.
+   */
+  public static function emptyApplicationNames(): array {
+    return ['never saved' => [NULL], 'saved empty' => ['']];
+  }
+
+  /**
+   * Listed domains are purged, and a domain that is not found is reported.
+   *
+   * @param string[] $listed
+   *   The saved custom domains.
+   * @param string[] $purged
+   *   The domains that must be purged.
+   * @param string|null $reported
+   *   The domain that a warning or an error must name.
+   *
+   * @dataProvider listedDomains
+   */
+  #[DataProvider('listedDomains')]
+  public function testPurgeListedDomains(array $listed, array $purged, ?string $reported): void {
+    [$actual, $problems] = $this->runPurge([
+      'application_name' => 'testapp',
+      'domain' => 'custom',
+      'custom_domains' => $listed,
+    ]);
+    $this->assertSame($purged, $actual, 'Purged domains.');
+    if ($reported !== NULL) {
+      $this->assertStringContainsString($reported, implode("\n", $problems), 'Reported problems.');
+    }
+    else {
+      $this->assertSame([], $problems);
+    }
+  }
+
+  /**
+   * Provides lists of domains.
+   *
+   * @return array<string, array{string[], string[], string|null}>
+   *   The saved domains, the purged domains and the reported domain.
+   */
+  public static function listedDomains(): array {
+    return [
+      'all found' => [['www.example.com'], ['www.example.com'], NULL],
+      'none found' => [['typo.example.org'], [], 'typo.example.org'],
+      'one not found' => [
+        ['www.example.com', 'typo.example.org'],
+        ['www.example.com'],
+        'typo.example.org',
+      ],
+    ];
+  }
+
+  /**
+   * A subclass that returns only the URL and the options still works.
+   */
+  public function testSubclassWithTwoValues(): void {
+    $this->controller = new class($this->configFactory, $this->logger, $this->requestStack, $this->apiClient, $this->messenger) extends AcquiaPurgeVarnishController {
+
+      /**
+       * {@inheritdoc}
+       */
+      protected function getUuidAndDomains(array $environments, string $currentDomain): array {
+        return ["https://example.com/domains/{$currentDomain}/actions/clear-caches", []];
+      }
+
+    };
+    $this->controller->setStringTranslation($this->getStringTranslationStub());
+    $this->assertSame([['example.com'], []], $this->runPurge(['application_name' => 'testapp', 'domain' => 'current']));
+  }
+
+  /**
+   * A stored value with only white space is not a credential.
+   */
+  public function testBlankCredential(): void {
+    [$purged, $problems] = $this->runPurge(['api_secret' => " \n", 'application_name' => 'testapp']);
+    $this->assertSame([], $purged);
+    $this->assertSame(['Configure Acquia API credentials.'], $problems);
+  }
+
+  /**
+   * Presses the purge button on an environment with two domains.
+   *
+   * @param array<string, mixed> $values
+   *   The stored configuration, on top of a working key and secret.
+   *
+   * @return array{string[], string[]}
+   *   The purged domains, and the warnings and errors shown to the user.
+   */
+  private function runPurge(array $values): array {
+    $values += ['api_key' => 'test-key', 'api_secret' => 'test-secret'];
+    $config = $this->createStub(ImmutableConfig::class);
+    $config->method('get')->willReturnCallback(static fn(string $key) => $values[$key] ?? NULL);
+    $this->configFactory->method('get')->willReturn($config);
+
+    $purged = [];
+    $this->apiClient->method('isAcquiaEnvironment')->willReturn(TRUE);
+    $this->apiClient->method('getCurrentHost')->willReturn('example.com');
+    $this->apiClient->method('getAcquiaSiteGroup')->willReturn('testapp');
+    $this->apiClient->method('makeRequest')->willReturnCallback(
+      static function (string $method, string $url, array $credentials, array $options = []) use (&$purged): array {
+        if ($method === 'POST') {
+          preg_match('#/domains/([^/]+)/actions#', $url, $match);
+          $purged = array_merge($purged, $options['json']['domains'] ?? [$match[1]]);
+          return ['message' => 'Caches are being cleared.'];
+        }
+        $items = str_ends_with($url, '/environments')
+          ? [['id' => 'env-1', 'domains' => ['example.com', 'www.example.com']]]
+          : [['name' => 'testapp', 'uuid' => 'app-1']];
+        return ['_embedded' => ['items' => $items]];
+      },
+    );
+
+    $problems = [];
+    $messenger = $this->messenger;
+    $record = static function (string|\Stringable $message) use (&$problems, $messenger): MessengerInterface {
+      $problems[] = (string) $message;
+      return $messenger;
+    };
+    $this->messenger->method('addError')->willReturnCallback($record);
+    $this->messenger->method('addWarning')->willReturnCallback($record);
+    $this->requestStack->method('getCurrentRequest')->willReturn(new Request([], [], [], [], [], [
+      'HTTP_REFERER' => 'https://example.com',
+      'HTTP_HOST' => 'example.com',
+      'HTTPS' => 'on',
+    ]));
+    $this->controller->purgeVarnish();
+    return [$purged, $problems];
   }
 
 }

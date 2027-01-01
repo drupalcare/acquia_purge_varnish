@@ -9,18 +9,34 @@ Clear Varnish cache on Acquia Cloud Platform directly from your Drupal site.
 -  **Guzzle HTTP client** for secure API communication
 -  **CSRF protection** for all operations
 -  **OAuth2 authentication** for API requests
--  **Drush 13 commands** for CLI operations
+-  **Drush commands** for CLI operations
 -  **Environment-aware** - automatically detects current Acquia environment
--  **Flexible domain purging** - purge current domain or all domains
+-  **Flexible domain purging** - current, all or selected domains
 -  **Settings.php override** for credentials management
 -  **Permission-based access control**
 
+## What is purged and when
+
+Nothing is purged automatically. A purge runs when you use **Purge varnish** or
+run `drush apv-purge`, for one of these:
+
+- **Current domain only** (default): the domain of the request.
+- **All domains**: every domain of the environment.
+- **Select specific domains**: your list. A domain that the current environment
+  does not have is named in a message and skipped. If none of them exists,
+  nothing is purged. With an empty list, the current domain is used.
+
+The module finds the environment by the domain of the request. With Drush, set
+the URI to a domain of that environment (`--uri`, or in your site alias). A
+failed purge is not retried.
+
 ## Requirements
 
-- **Drupal:** 10.x or 11.x
+- **Drupal:** 10, 11 or 12
+- **PHP:** 8.1 or later
 - **Environment:** Acquia Cloud Platform (dev, stage, or prod)
 - **Credentials:** Acquia Cloud API Key and API Secret with appropriate permissions
-- **Drush:** 13.x (optional, for CLI commands)
+- **Drush:** 12.5 or 13 (optional, for CLI commands)
 
 ## Installation
 
@@ -31,9 +47,7 @@ composer require drupal/acquia_purge_varnish
 drush en acquia_purge_varnish -y
 ```
 
-Or install manually:
-1. Download and extract to `modules/contrib/acquia_purge_varnish`
-2. Enable the module: `drush en acquia_purge_varnish -y`
+Composer also installs the `league/oauth2-client` library the module needs.
 
 ## Configuration
 
@@ -51,10 +65,10 @@ Configure:
    `drush config:export` writes it to your config files; on production, set it
    in `settings.php` instead (see below).
 3. **Application Name** - (Optional) Leave empty to auto-detect from `AH_SITE_GROUP`
-4. **Domain Setting** - Choose to purge all domains or current domain only
-5. **Log Requests** - Enable to log API requests for debugging
+4. **Domain setting** - All domains, the current domain, or selected domains
+5. **Log API requests** - Records the API calls of the **Purge varnish** page
 
-### Custom Domains (NEW)
+### Custom Domains
 
 Purge specific domains you choose - perfect for multi-site setups.
 
@@ -106,7 +120,9 @@ Grant the **"Administer Acquia Purge Varnish"** permission to appropriate roles 
 This permission controls access to:
 - Configuration form
 - Manual purge button
-- All Drush commands
+
+Drush commands do not check this permission. Anyone who can run Drush on the
+site can run them.
 
 ## Usage
 
@@ -122,7 +138,11 @@ This permission controls access to:
 
 ### Drush Commands
 
-All web UI functionality is available via Drush:
+`apv-purge` exits with code 0 when everything asked for was purged. It exits
+with code 1 when the site is not on Acquia, credentials are missing, a request
+fails, or a listed domain is not in the environment, even if the other domains
+were purged. A deploy script that stops on errors will stop there. The other
+commands report problems in their messages, not in the exit code.
 
 #### Purge Varnish Cache
 
@@ -135,7 +155,12 @@ drush apv-purge --domain=all
 
 # Purge only current domain
 drush apv-purge --domain=current
+
+# Purge the domains you name
+drush apv-purge --domains="example.com,www.example.com"
 ```
+
+`--domain` and `--domains` take priority over the saved domain setting.
 
 #### Check Status
 
@@ -188,7 +213,7 @@ drush apv-config --api-key="YOUR_KEY" --api-secret="YOUR_SECRET"
 # Set application name
 drush apv-config --application-name="myapp"
 
-# Set domain preference
+# Set domain preference: all, current or custom
 drush apv-config --domain=all
 
 # Enable logging
@@ -271,7 +296,6 @@ drush @prod apv-purge --domain=all || echo "Failed to purge Varnish"
 
 ```bash
 drush cr
-drush cache:rebuild-container
 ```
 
 ### Permission Denied
@@ -289,6 +313,9 @@ drush apv-test
 drush apv-status
 ```
 
+The log shows the status and Acquia's message, or the type of the error. White
+space around a credential is ignored; white space inside it is refused.
+
 Common causes:
 - Invalid API Key or Secret
 - Insufficient Acquia account permissions
@@ -298,7 +325,7 @@ Common causes:
 
 The purge functionality only works on Acquia Cloud Platform environments. You can still:
 - Configure settings on local development
-- Test credentials if you have valid API keys
+- Test credentials with `drush apv-test`, after you set the application name
 - View module status with `drush apv-status`
 
 ### Application Not Found
@@ -315,19 +342,23 @@ drush apv-config --application-name="your-app-name"
 
 ```bash
 drush apv-config --log-requests=1
-drush apv-purge
+# Then use the "Purge varnish" page, and read the log:
 drush watchdog:show --type=acquia_purge_varnish
 ```
+
+Failed requests are logged even when this setting is off. Reading the log with
+Drush needs the core Database Logging module.
 
 ## Security
 
 ### How is Acquia Purge Varnish Secure?
 
--  **CSRF Protection** - Custom CSRF tokens on all routes
+-  **CSRF Protection** - The purge link carries a CSRF token, and settings use
+   Drupal forms
 -  **OAuth2 Authentication** - Secure API authentication flow
 -  **Guzzle HTTP Client** - Industry-standard HTTP client with security best practices
 -  **Permission-Based Access** - Only authorized users can purge
--  **No Credential Exposure** - API secrets never appear in logs or UI (unless explicitly enabled)
+-  **Hidden secret** - The saved API secret is not shown on the settings form
 -  **Settings.php Override** - Production credentials can be managed outside the database
 
 ### Best Practices
@@ -367,11 +398,22 @@ vendor/bin/phpstan analyse modules/contrib/acquia_purge_varnish/
 - **Drush 13 attribute** support
 - **Comprehensive error handling**
 
-## Upgrade Notes
+## Upgrading
 
-### From Previous Versions
+Back up the site and update the module. Then run the database updates at
+`/update.php` and clear the caches on the Performance page, or run `drush updb`
+and `drush cr` with Drush 12.5 or 13.
 
-If upgrading from an older version:
+Coming from 3.0.7 or earlier, check these changes:
+
+- `drush apv-purge` now exits with code 1 when not everything was purged.
+- Missing custom domains are named. The current domain is no longer purged in
+  their place.
+- `--domain` now wins over the saved "custom" setting.
+- An empty application name is detected from Acquia again.
+- Error messages are clearer and shorter.
+
+### From Older Versions
 
 1. **Permission name changed** from `Acquia Purge Varnish` to `administer acquia purge varnish`
 2. An update hook automatically migrates permissions for all roles

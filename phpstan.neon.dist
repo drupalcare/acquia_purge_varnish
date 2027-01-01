@@ -24,3 +24,21 @@ parameters:
     # analysed a single file.
     - vendor/ (?)
     - node_modules/ (?)
+  ignoreErrors:
+    # Core's pattern for create(). Core ignores the same finding in its own
+    # phpstan.neon.dist: a subclass may have another constructor.
+    -
+      message: '#^Unsafe usage of new static\(\)\.$#'
+      path: src/Controller/AcquiaPurgeVarnishController.php
+      count: 1
+    -
+      message: '#^Unsafe usage of new static\(\)\.$#'
+      path: src/Form/AcquiaPurgeVarnishForm.php
+      count: 1
+    # Drupal 12 removed these constants. Only the branch for core below 11.2
+    # reads them, so the finding exists on some core versions only.
+    -
+      message: '#^Constant REQUIREMENT_(ERROR|WARNING|INFO|OK) not found\.$#'
+      path: src/Hook/AcquiaPurgeVarnishRequirementsHooks.php
+      count: 4
+      reportUnmatched: false

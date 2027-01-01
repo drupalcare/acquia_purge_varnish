@@ -1,12 +1,16 @@
 acquia
 alaa
 autorun
+bsecret
 devcloud
+docblocks
 fataled
 fatals
 haddad
+inlines
 livedev
 mysite
 testapp
 testsite
 unloadable
+updb

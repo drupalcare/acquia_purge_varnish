@@ -166,7 +166,7 @@ class AcquiaPurgeVarnishController extends ControllerBase {
   /**
    * Fetches application UUID from Acquia API.
    *
-   * @param array $credentials
+   * @param array<int, string> $credentials
    *   The API credentials [key, secret].
    * @param string $applicationName
    *   The application name to find.
@@ -213,14 +213,14 @@ class AcquiaPurgeVarnishController extends ControllerBase {
   /**
    * Fetches environments for an application.
    *
-   * @param array $credentials
+   * @param array<int, string> $credentials
    *   The API credentials [key, secret].
    * @param string $applicationUuid
    *   The application UUID.
    * @param bool $logRequests
    *   Whether to log API requests.
    *
-   * @return array
+   * @return array<int|string, mixed>
    *   Array of environments or empty array on failure.
    */
   protected function fetchEnvironments(array $credentials, string $applicationUuid, bool $logRequests): array {
@@ -247,16 +247,22 @@ class AcquiaPurgeVarnishController extends ControllerBase {
   /**
    * Gets the UUID and constructs the purge URL and options.
    *
-   * @param array $environments
+   * @param array<int|string, mixed> $environments
    *   Array of environments with their IDs and domains.
    * @param string $currentDomain
    *   The current domain to match.
    *
-   * @return array
-   *   Array with [url, options] for the API request.
+   * @return array{0: string, 1: array<string, mixed>, 2?: list<string>}
+   *   Array with [url, options, unmatched] for the API request. "unmatched"
+   *   lists the custom domains that the environment does not have.
    */
   protected function getUuidAndDomains(array $environments, string $currentDomain): array {
     $domainSetting = $this->getConfigValue('domain');
+    $customDomains = $domainSetting === 'custom' ? $this->getConfigValue('custom_domains') : [];
+    // Without a list there is no domain to match, so use the current one.
+    if ($domainSetting === 'custom' && empty($customDomains)) {
+      $domainSetting = 'current';
+    }
 
     foreach ($environments as $environment) {
       $environmentId = $environment['id'] ?? NULL;
@@ -269,21 +275,19 @@ class AcquiaPurgeVarnishController extends ControllerBase {
           return [
             "https://cloud.acquia.com/api/environments/{$environmentId}/domains/{$currentDomain}/actions/clear-caches",
             [],
+            [],
           ];
         }
 
         // NEW: Custom domains.
         if ($domainSetting === 'custom') {
-          $customDomains = $this->getConfigValue('custom_domains') ?? [];
           // Filter to only include domains that exist in this environment.
           $validDomains = array_intersect($customDomains, $domains);
+          $unmatched = array_values(array_diff($customDomains, $domains));
 
+          // Purging another domain instead would look like a success.
           if (empty($validDomains)) {
-            // Fall back to current domain if no valid custom domains.
-            return [
-              "https://cloud.acquia.com/api/environments/{$environmentId}/domains/{$currentDomain}/actions/clear-caches",
-              [],
-            ];
+            return ['', [], $unmatched];
           }
 
           return [
@@ -293,6 +297,7 @@ class AcquiaPurgeVarnishController extends ControllerBase {
                 'domains' => array_values($validDomains),
               ],
             ],
+            $unmatched,
           ];
         }
 
@@ -305,22 +310,23 @@ class AcquiaPurgeVarnishController extends ControllerBase {
                 'domains' => $domains,
               ],
             ],
+            [],
           ];
         }
       }
     }
 
-    return ['', []];
+    return ['', [], []];
   }
 
   /**
    * Executes the Varnish purge request.
    *
-   * @param array $credentials
+   * @param array<int, string> $credentials
    *   The API credentials [key, secret].
    * @param string $purgeUrl
    *   The purge API URL.
-   * @param array $options
+   * @param array<string, mixed> $options
    *   The request options.
    * @param bool $logRequests
    *   Whether to log API requests.
@@ -374,10 +380,10 @@ class AcquiaPurgeVarnishController extends ControllerBase {
       return;
     }
 
-    $apiKey = $this->getConfigValue('api_key');
-    $apiSecret = $this->getConfigValue('api_secret');
+    $apiKey = AcquiaPurgeVarnishApiClient::trimCredential($this->getConfigValue('api_key'));
+    $apiSecret = AcquiaPurgeVarnishApiClient::trimCredential($this->getConfigValue('api_secret'));
     $applicationName = $this->getConfigValue('application_name')
-      ?? $this->apiClient->getAcquiaSiteGroup();
+      ?: $this->apiClient->getAcquiaSiteGroup();
 
     // Validate required credentials.
     if (empty($apiKey) || empty($apiSecret) || empty($applicationName)) {
@@ -410,10 +416,20 @@ class AcquiaPurgeVarnishController extends ControllerBase {
     }
 
     // Step 3: Find the matching environment and construct purge request.
-    [$purgeUrl, $options] = $this->getUuidAndDomains(
+    [$purgeUrl, $options, $unmatched] = $this->getUuidAndDomains(
       $environments,
       $currentDomain
-    );
+      // A subclass can still return the first two values only.
+    ) + ['', [], []];
+
+    if (empty($purgeUrl) && $unmatched !== []) {
+      $this->messenger->addError(
+        $this->t('Nothing was purged. This Acquia environment does not have these custom domains: @domains', [
+          '@domains' => implode(', ', $unmatched),
+        ])
+      );
+      return;
+    }
 
     if (empty($purgeUrl)) {
       $this->messenger->addError(
@@ -422,6 +438,14 @@ class AcquiaPurgeVarnishController extends ControllerBase {
         ])
       );
       return;
+    }
+
+    if ($unmatched !== []) {
+      $this->messenger->addWarning(
+        $this->t('These custom domains were skipped, because this Acquia environment does not have them: @domains', [
+          '@domains' => implode(', ', $unmatched),
+        ])
+      );
     }
 
     // Step 4: Execute the purge request.

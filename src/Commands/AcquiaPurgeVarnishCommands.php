@@ -47,8 +47,11 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
   /**
    * Purges Varnish cache for the current Acquia environment.
    *
-   * @param array $options
+   * @param array<string, mixed> $options
    *   Command options.
+   *
+   * @return int
+   *   The exit code: 0 when everything that was asked for was purged, else 1.
    *
    * @command acquia-purge-varnish:purge
    * @aliases apv-purge,apv:purge
@@ -71,11 +74,11 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
   #[CLI\Usage(name: 'acquia-purge-varnish:purge', description: 'Purge Varnish cache using configured domain setting')]
   #[CLI\Usage(name: 'acquia-purge-varnish:purge --domain=all', description: 'Purge all domains')]
   #[CLI\Usage(name: 'acquia-purge-varnish:purge --domains="example.com,www.example.com"', description: 'Purge specific domains')]
-  public function purge(array $options = ['domain' => NULL, 'domains' => NULL]): void {
+  public function purge(array $options = ['domain' => NULL, 'domains' => NULL]): int {
     // Check if we're on Acquia.
     if (!$this->apiClient->isAcquiaEnvironment()) {
       $this->logger()->error('This command can only be run on Acquia Cloud Platform.');
-      return;
+      return self::EXIT_FAILURE;
     }
 
     $this->logger()->notice('Starting Varnish cache purge...');
@@ -84,7 +87,7 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
     $credentials = $this->getCredentials();
     if (!$credentials) {
       $this->logger()->error('API credentials are not configured. Configure them at /admin/config/acquia-purge/settings');
-      return;
+      return self::EXIT_FAILURE;
     }
 
     [$apiKey, $apiSecret, $applicationName] = $credentials;
@@ -92,7 +95,7 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
 
     if (!$currentDomain) {
       $this->logger()->error('Could not determine current domain.');
-      return;
+      return self::EXIT_FAILURE;
     }
 
     $customDomains = NULL;
@@ -104,7 +107,7 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
 
       if (empty($customDomains)) {
         $this->logger()->error('Invalid --domains option. Provide comma-separated domains.');
-        return;
+        return self::EXIT_FAILURE;
       }
 
       $domainSetting = 'custom';
@@ -112,25 +115,24 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
         '@domains' => implode(', ', $customDomains),
       ]));
     }
-    // Check if configured domain setting is 'custom'.
-    elseif ($this->getAcquiaConfigValue('domain') === 'custom') {
-      $customDomains = $this->getAcquiaConfigValue('custom_domains') ?? [];
-      if (empty($customDomains)) {
-        $this->logger()->warning('Custom domains configured but list is empty. Using current domain.');
-        $domainSetting = 'current';
-      }
-      else {
-        $domainSetting = 'custom';
-        $this->logger()->info(dt('Using configured custom domains: @domains', [
-          '@domains' => implode(', ', $customDomains),
-        ]));
-      }
-    }
-    // Use --domain option or fall back to config.
     else {
-      $domainSetting = $options['domain']
-        ?? $this->getAcquiaConfigValue('domain')
+      // The --domain option wins over the saved setting.
+      $domainSetting = ($options['domain'] ?? NULL)
+        ?: $this->getAcquiaConfigValue('domain')
         ?? 'current';
+
+      if ($domainSetting === 'custom') {
+        $customDomains = $this->getAcquiaConfigValue('custom_domains') ?? [];
+        if (empty($customDomains)) {
+          $this->logger()->warning('Custom domains configured but list is empty. Using current domain.');
+          $domainSetting = 'current';
+        }
+        else {
+          $this->logger()->info(dt('Using configured custom domains: @domains', [
+            '@domains' => implode(', ', $customDomains),
+          ]));
+        }
+      }
     }
 
     $this->logger()->info(dt('Domain setting: @setting', [
@@ -150,7 +152,7 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
       $applicationName
     );
     if (!$applicationUuid) {
-      return;
+      return self::EXIT_FAILURE;
     }
 
     $this->logger()->success(dt('Found application: @uuid', [
@@ -164,26 +166,39 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
       $applicationUuid
     );
     if (empty($environments)) {
-      return;
+      return self::EXIT_FAILURE;
     }
 
     $this->logger()->success(dt('Found @count environment(s)', [
       '@count' => count($environments),
     ]));
 
-    [$purgeUrl, $purgeOptions, $targetDomains] = $this->buildPurgeRequest(
+    [$purgeUrl, $purgeOptions, $targetDomains, $unmatched] = $this->buildPurgeRequest(
       $environments,
       $currentDomain,
       $domainSetting,
       $customDomains
     );
 
+    if (empty($purgeUrl) && $unmatched !== []) {
+      $this->logger()->error(dt('Nothing was purged. This Acquia environment does not have these domains: @domains', [
+        '@domains' => implode(', ', $unmatched),
+      ]));
+      return self::EXIT_FAILURE;
+    }
+
     if (empty($purgeUrl)) {
       $message = dt('Could not find domain "@domain" in any Acquia environment.', [
         '@domain' => $currentDomain,
       ]);
       $this->logger()->error($message);
-      return;
+      return self::EXIT_FAILURE;
+    }
+
+    if ($unmatched !== []) {
+      $this->logger()->warning(dt('These domains are skipped, because this Acquia environment does not have them: @domains', [
+        '@domains' => implode(', ', $unmatched),
+      ]));
     }
 
     // Display what will be purged.
@@ -225,7 +240,11 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
     }
     else {
       $this->logger()->error('Failed to purge Varnish cache. No response message received.');
+      return self::EXIT_FAILURE;
     }
+
+    // A script must be able to see that a listed domain was not purged.
+    return $unmatched === [] ? self::EXIT_SUCCESS : self::EXIT_FAILURE;
   }
 
   /**
@@ -263,8 +282,8 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
     $this->logger()->notice('=== Configuration ===');
     $this->io()->newLine();
 
-    $apiKeySet = !empty($this->getAcquiaConfigValue('api_key'));
-    $apiSecretSet = !empty($this->getAcquiaConfigValue('api_secret'));
+    $apiKeySet = AcquiaPurgeVarnishApiClient::trimCredential($this->getAcquiaConfigValue('api_key')) !== '';
+    $apiSecretSet = AcquiaPurgeVarnishApiClient::trimCredential($this->getAcquiaConfigValue('api_secret')) !== '';
     $appName = $this->getAcquiaConfigValue('application_name');
     $domainSetting = $this->getAcquiaConfigValue('domain') ?? 'current';
     $logRequests = $this->getAcquiaConfigValue('log_requests') ?? FALSE;
@@ -302,7 +321,7 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
   /**
    * Lists all available domains in the current Acquia environment.
    *
-   * @param array $options
+   * @param array<string, mixed> $options
    *   Command options.
    *
    * @command acquia-purge-varnish:list-domains
@@ -410,7 +429,7 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
   /**
    * Configure Acquia Purge Varnish settings.
    *
-   * @param array $options
+   * @param array<string, mixed> $options
    *   Command options.
    *
    * @command acquia-purge-varnish:config
@@ -626,7 +645,7 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
   /**
    * Fetches application UUID from Acquia API.
    *
-   * @param array $credentials
+   * @param array<int, string> $credentials
    *   The API credentials [key, secret].
    * @param string $applicationName
    *   The application name to find.
@@ -670,12 +689,12 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
   /**
    * Fetches environments for an application.
    *
-   * @param array $credentials
+   * @param array<int, string> $credentials
    *   The API credentials [key, secret].
    * @param string $applicationUuid
    *   The application UUID.
    *
-   * @return array
+   * @return array<int|string, mixed>
    *   Array of environments or empty array on failure.
    */
   protected function fetchEnvironments(array $credentials, string $applicationUuid): array {
@@ -695,14 +714,14 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
   /**
    * Gets API credentials from settings or config.
    *
-   * @return array|null
+   * @return array{string, string, mixed}|null
    *   Array of [api_key, api_secret, application_name] or NULL if not set.
    */
   protected function getCredentials(): ?array {
-    $apiKey = $this->getAcquiaConfigValue('api_key');
-    $apiSecret = $this->getAcquiaConfigValue('api_secret');
+    $apiKey = AcquiaPurgeVarnishApiClient::trimCredential($this->getAcquiaConfigValue('api_key'));
+    $apiSecret = AcquiaPurgeVarnishApiClient::trimCredential($this->getAcquiaConfigValue('api_secret'));
     $applicationName = $this->getAcquiaConfigValue('application_name')
-      ?? $this->apiClient->getAcquiaSiteGroup();
+      ?: $this->apiClient->getAcquiaSiteGroup();
 
     if (empty($apiKey) || empty($apiSecret) || empty($applicationName)) {
       return NULL;
@@ -736,17 +755,18 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
   /**
    * Builds the purge request URL and options.
    *
-   * @param array $environments
+   * @param array<int|string, mixed> $environments
    *   Array of environments from Acquia API.
    * @param string $currentDomain
    *   The current domain.
    * @param string $domainSetting
    *   The domain setting ('all', 'current', or 'custom').
-   * @param array|null $customDomains
+   * @param array<int|string, string>|null $customDomains
    *   Optional array of custom domains to purge.
    *
-   * @return array
-   *   Array containing [url, options, target_domains].
+   * @return array{string, array<string, mixed>, array<int|string, mixed>, list<string>}
+   *   Array containing [url, options, target_domains, unmatched]. "unmatched"
+   *   lists the custom domains that the environment does not have.
    */
   protected function buildPurgeRequest(array $environments, string $currentDomain, string $domainSetting, ?array $customDomains = NULL): array {
     foreach ($environments as $environment) {
@@ -759,18 +779,17 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
         if ($domainSetting === 'current') {
           $url = "https://cloud.acquia.com/api/environments/{$environmentId}";
           $url .= "/domains/{$currentDomain}/actions/clear-caches";
-          return [$url, [], [$currentDomain]];
+          return [$url, [], [$currentDomain], []];
         }
 
         if ($domainSetting === 'custom' && !empty($customDomains)) {
           // Filter custom domains to only those that exist in this environment.
           $validDomains = array_intersect($customDomains, $domains);
+          $unmatched = array_values(array_diff($customDomains, $domains));
 
-          // If no valid domains found, fall back to current domain.
+          // Purging another domain instead would look like a success.
           if (empty($validDomains)) {
-            $url = "https://cloud.acquia.com/api/environments/{$environmentId}";
-            $url .= "/domains/{$currentDomain}/actions/clear-caches";
-            return [$url, [], [$currentDomain]];
+            return ['', [], [], $unmatched];
           }
 
           // Use custom domains list.
@@ -784,6 +803,7 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
               ],
             ],
             array_values($validDomains),
+            $unmatched,
           ];
         }
 
@@ -799,12 +819,13 @@ final class AcquiaPurgeVarnishCommands extends DrushCommands {
               ],
             ],
             $domains,
+            [],
           ];
         }
       }
     }
 
-    return ['', [], []];
+    return ['', [], [], []];
   }
 
 }

@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\acquia_purge_varnish\AcquiaPurgeVarnishApiClient;
+use Drupal\acquia_purge_varnish\Controller\AcquiaPurgeVarnishController;
 
 /**
  * Integration tests for Acquia Purge Varnish module.
@@ -48,14 +49,18 @@ class AcquiaPurgeVarnishIntegrationTest extends KernelTestBase {
    * Tests that services are properly registered.
    */
   public function testServicesAreRegistered(): void {
-    $this->assertInstanceOf(
+    $this->assertSame(
       AcquiaPurgeVarnishApiClient::class,
-      $this->apiClient,
+      get_class($this->apiClient),
       'API client service is registered'
     );
 
     $controller = $this->container->get('acquia_purge_varnish.controller');
-    $this->assertNotNull($controller, 'Controller service is registered');
+    $this->assertSame(
+      AcquiaPurgeVarnishController::class,
+      get_class($controller),
+      'Controller service is registered'
+    );
   }
 
   /**
@@ -100,11 +105,10 @@ class AcquiaPurgeVarnishIntegrationTest extends KernelTestBase {
    */
   public function testLoggerChannelIsConfigured(): void {
     $logger = $this->container->get('logger.channel.acquia_purge_varnish');
-    $this->assertNotNull($logger);
 
     // Test that logging doesn't throw exceptions.
     $logger->info('Test log message');
-    $this->assertTrue(TRUE);
+    $this->addToAssertionCount(1);
   }
 
   /**
@@ -114,7 +118,6 @@ class AcquiaPurgeVarnishIntegrationTest extends KernelTestBase {
     $route_provider = $this->container->get('router.route_provider');
     $route = $route_provider->getRouteByName('acquia_purge_varnish.form');
 
-    $this->assertNotNull($route);
     $this->assertEquals('/admin/config/acquia-purge/settings', $route->getPath());
   }
 
@@ -125,7 +128,6 @@ class AcquiaPurgeVarnishIntegrationTest extends KernelTestBase {
     $route_provider = $this->container->get('router.route_provider');
     $route = $route_provider->getRouteByName('acquia_purge_varnish.cache');
 
-    $this->assertNotNull($route);
     $this->assertEquals('/admin/config/acquia-purge/varnish', $route->getPath());
   }
 

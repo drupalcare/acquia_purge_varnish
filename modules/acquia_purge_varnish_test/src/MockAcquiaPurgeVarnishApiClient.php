@@ -130,7 +130,7 @@ class MockAcquiaPurgeVarnishApiClient extends AcquiaPurgeVarnishApiClient {
    *
    * Simulates: GET https://cloud.acquia.com/api/applications.
    *
-   * @return array
+   * @return array<string, mixed>
    *   Mock applications data matching Acquia API v2 structure.
    */
   protected function getMockApplicationsResponse(): array {
@@ -187,7 +187,7 @@ class MockAcquiaPurgeVarnishApiClient extends AcquiaPurgeVarnishApiClient {
    *
    * GET https://cloud.acquia.com/api/applications/{uuid}/environments.
    *
-   * @return array
+   * @return array<string, mixed>
    *   Mock environments data matching Acquia API v2 structure.
    */
   protected function getMockEnvironmentsResponse(): array {
@@ -338,10 +338,10 @@ class MockAcquiaPurgeVarnishApiClient extends AcquiaPurgeVarnishApiClient {
    *
    * @param string $url
    *   The purge URL being called.
-   * @param array $options
+   * @param array<string, mixed> $options
    *   Request options that may contain domain information.
    *
-   * @return array
+   * @return array<string, mixed>
    *   Mock purge response data matching Acquia API v2 structure.
    */
   protected function getMockPurgeResponse(string $url, array $options): array {

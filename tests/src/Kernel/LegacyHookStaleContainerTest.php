@@ -12,6 +12,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder as SymfonyContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * The #[LegacyHook] wrapper works when the Hook class is not a service.
@@ -62,8 +63,8 @@ class LegacyHookStaleContainerTest extends KernelTestBase implements CompilerPas
    */
   public function testWrapperRunsWithoutTheHookService(): void {
     // Control: without this, a green result would prove nothing.
-    $this->assertFalse(
-      $this->container->has(AcquiaPurgeVarnishHooks::class),
+    $this->assertNull(
+      $this->container->get(AcquiaPurgeVarnishHooks::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
       'The Hook class must be absent from the container, as on a site updated from 3.0.0 before a cache rebuild.'
     );
 
@@ -72,6 +73,9 @@ class LegacyHookStaleContainerTest extends KernelTestBase implements CompilerPas
     // Before the fix this call threw ServiceNotFoundException. An unrelated
     // route has no help text, so the Hook method answers NULL.
     $this->assertNull(acquia_purge_varnish_help('some.other.route', $route_match));
+
+    $help = (string) acquia_purge_varnish_help('help.page.acquia_purge_varnish', $route_match);
+    $this->assertStringContainsString('/admin/config/acquia-purge/settings', $help, 'The help page has text and links to the settings.');
   }
 
 }
