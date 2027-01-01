@@ -11,3 +11,7 @@
 
 # Drush: DrushCommands does not declare the return type of currentState() yet.
 %Method "Consolidation\\AnnotatedCommand\\State\\SavableState::currentState\(\)" might add "State" as a native return type declaration in the future\. Do the same in implementation "Drush\\Commands\\DrushCommands"%
+
+# Drush 14: the logger of DrushCommands is deprecated in favour of a Console command.
+# This module keeps DrushCommands while it supports Drush 12 and 13.
+%Since drush/drush 14\.0\.0: Convert to a Console command and inject a Logger%

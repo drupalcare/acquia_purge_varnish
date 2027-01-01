@@ -406,6 +406,10 @@ class AcquiaPurgeVarnishApiClientTest extends UnitTestCase {
 
   /**
    * The provider is created after its arguments were emptied.
+   *
+   * PHPUnit 9 (Drupal 10) reads the annotation, newer versions the attribute.
+   *
+   * @runInSeparateProcess
    */
   #[RunInSeparateProcess]
   public function testProviderArgumentsAreEmptied(): void {
